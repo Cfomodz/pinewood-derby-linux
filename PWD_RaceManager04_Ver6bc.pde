@@ -157,7 +157,8 @@ void setup() {
   Tracklength = 32.0;                                //Length of track in feet
   KmhFlag = false;                                   //True=Speed in Km/h, False=Speed in MPH
   ScaleFactor = 25;                                  //Pinewood car scale factor (1/25 scale)
-  File_Path = "C:/Users/Bill/Timers/PinewoodDerby_Timers/Custom_PWD_Timers/Custom_4-Lane_PWDTimer_SalLesq99/PWD_RaceManager04_Ver6bc/";
+  // Default path for reports/roster (set by setup.sh or use sketch folder)
+  File_Path = sketchPath("") + "/";                 // PWD_SETUP_LINE
   /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
   
   //Create unique date-time based file name so that a new file is created each time the program is run.
@@ -529,7 +530,7 @@ void Init_Setup_Page() {                             //Initialize the Setup page
   textAlign(CENTER);                                 //Set text alignment to center
   textSize(25);                                      //Set text size to 25 pixels
   fill(0);                                           //Set color to black
-  text("Use this screen to: (1)Select timer COM port, (2)Import race roster, (3)Create race plan, (4)Update race page title,",600,110);
+  text("Use this screen to: (1)Select timer serial port, (2)Import race roster, (3)Create race plan, (4)Update race page title,",600,110);
   text("(5)Select to throw out the worst heat (time) for determining race standings & Average race times.",600,140);
   text("NOTE: The first 3 steps above must be performed in order to start the race.",600,170);
   Draw_SelectCom_Button();                           //Call subroutine to display Check Comms button
@@ -951,8 +952,8 @@ void mouseClicked() {                                //Mouse Click handling rout
         NextHeatflag = true;                         //Enable Next heat button (in case it was disabled)
         Draw_NextHeat_Button();                      //And update display
       }
-      else {                                         //Do if COM port not available
-        prompt = "COM Port has not yet been established.\nGo to Setup Page and select timer COM port.";
+      else {                                         //Do if serial port not available
+        prompt = "Serial port has not yet been selected.\nGo to Setup Page and select the timer port.";
         showMessageDialog(null,prompt);              //Display Dialog
       }
     }
@@ -1681,9 +1682,10 @@ void Load_Roster() {
     delay(1000); 
   }
   //NOTE: The following routine gets the roster file location so it can save the race docs in the same folder
+  // Support both Windows (\) and Linux/macOS (/) path separators
   for (i=Roster_Filename.length()-1; i>0; i--) {     //Loop thru roster filename from end to beginning
     Str1 = Roster_Filename.charAt(i)+" ";            //Get character & add a space to make it a string
-    if (Str1.equals("\\ ")) {                        //Check it for the backslash "\" character
+    if (Str1.equals("\\ ") || Str1.equals("/ ")) {   //Backslash (Windows) or forward slash (Linux/macOS)
       File_Path = Roster_Filename.substring(0, i+1); //Extract file path from roster filename
       Filename1 = File_Path + "Race_Plan_"+Date_String1+".doc";
       Filename2 = File_Path + "Race_Results_"+Date_String1+".csv";
@@ -2141,34 +2143,38 @@ void keyPressed() {                                  //Key Press interrupt routi
 
 void Select_Comm() {
   ComPort_Avail = false;                             //Default COM port available to false
+  COMlist = "";                                     //Reset port list (Linux: /dev/ttyUSB0, /dev/ttyACM0, etc.)
     //Check & Open the serial port at 9600 baud and buffer data till linefeed received
   try {                                              //Use the 'try' & 'catch' exception handling process
     i = Serial.list().length;                        //Get the number of open ports
     if (i != 0) {                                    //Do if at least one port is open
       if (i >= 2) {                                  //Do if more than one open port
-        //Create a list of found COM ports from which the user can pick
+        //Create a list of found serial ports from which the user can pick (COM on Windows, /dev/... on Linux)
         for (j = 0; j < i; j++) {
           COMlist += char(j+'a') + " = " + Serial.list()[j];
           if (j+1 < i) COMlist += ",  ";
         }
-        COMx = showInputDialog("Which COM port is correct? (a,b,..):\n"+COMlist);
+        COMx = showInputDialog("Which serial port is correct? (a,b,..):\n"+COMlist);
         if (COMx == null) ComPort_Avail = false;;
         if (COMx.isEmpty()) ComPort_Avail = false;;
         i = int(COMx.toLowerCase().charAt(0) - 'a') + 1;
       }
+      else {
+        i = 1;                                       //Single port: use first (index 0)
+      }
       Portname = Serial.list()[i-1];                 //Get the selected port name
-      myPort = new Serial(this, Portname, 9600);     //Activate COM port at 9600 baud
+      myPort = new Serial(this, Portname, 9600);     //Activate serial port at 9600 baud
       myPort.bufferUntil('\n');                      //Buffer until Line Feed appears
-      prompt = "COM Port Selected: " + Portname;     //Construct COM message & COM Port
+      prompt = "Serial port selected: " + Portname;  //Construct message (COM on Windows, /dev/... on Linux)
       showMessageDialog(null,prompt);                //Display the prompt for acknowledgement
       ComPort_Avail = true;                          //Set Com Port avail flag
     }
     else {
-      showMessageDialog(null,"No open/connected COM ports detected.\nFix problem & try again");
+      showMessageDialog(null,"No serial ports detected.\nConnect the timer via USB and try again.");
     }
   }
   catch (Exception e) { //Error catch routine. Print the type of error
-    showMessageDialog(null,"COM port is not available\n(may be in use by another program)");
+    showMessageDialog(null,"Serial port is not available\n(may be in use or permission denied; on Linux add user to 'dialout' group)");
     //println("Error:", e);                          //For debug only
     //exit();                                        //For debug only
   }
